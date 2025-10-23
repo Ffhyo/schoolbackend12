@@ -6,10 +6,18 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+// ========================
 // Configure Cloudinary
-cloudinary.config();
+// ========================
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
 
+// ========================
 // Multer storage for Cloudinary
+// ========================
 const heroStorage = new CloudinaryStorage({
   cloudinary,
   params: {
@@ -20,9 +28,8 @@ const heroStorage = new CloudinaryStorage({
 
 export const uploadHeroImage = multer({
   storage: heroStorage,
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB
 }).single("heroImage");
-
 
 // ========================
 // CREATE HERO SECTION
@@ -38,7 +45,9 @@ export const createHero = async (req, res) => {
       });
     }
 
-    const heroImage = req.file ? req.file.path : null; // Cloudinary returns secure URL
+    const heroImage = req.file
+      ? { url: req.file.path, public_id: req.file.filename }
+      : null;
 
     const newHero = new HeroSection({
       mainTitle,
@@ -65,7 +74,6 @@ export const createHero = async (req, res) => {
   }
 };
 
-
 // ========================
 // GET ALL HERO SECTIONS
 // ========================
@@ -86,7 +94,6 @@ export const getHeroes = async (req, res) => {
   }
 };
 
-
 // ========================
 // GET SINGLE HERO
 // ========================
@@ -99,7 +106,6 @@ export const getHeroById = async (req, res) => {
         error: "Hero section not found",
       });
     }
-
     res.status(200).json({ success: true, data: hero });
   } catch (error) {
     res.status(500).json({
@@ -109,7 +115,6 @@ export const getHeroById = async (req, res) => {
     });
   }
 };
-
 
 // ========================
 // UPDATE HERO SECTION
@@ -129,14 +134,12 @@ export const updateHero = async (req, res) => {
 
     let updatedImage = existingHero.heroImage;
 
-    // If a new image is uploaded, delete old one from Cloudinary
+    // If new image uploaded, delete old one from Cloudinary
     if (req.file) {
-      if (existingHero.heroImage) {
-        // extract public_id from the image URL
-        const publicId = existingHero.heroImage.split("/").pop().split(".")[0];
-        await cloudinary.uploader.destroy(`hero-sections/${publicId}`);
+      if (existingHero.heroImage?.public_id) {
+        await cloudinary.uploader.destroy(existingHero.heroImage.public_id);
       }
-      updatedImage = req.file.path;
+      updatedImage = { url: req.file.path, public_id: req.file.filename };
     }
 
     const updatedHero = await HeroSection.findByIdAndUpdate(
@@ -166,7 +169,6 @@ export const updateHero = async (req, res) => {
   }
 };
 
-
 // ========================
 // DELETE HERO SECTION
 // ========================
@@ -181,9 +183,8 @@ export const deleteHero = async (req, res) => {
     }
 
     // Delete from Cloudinary
-    if (hero.heroImage) {
-      const publicId = hero.heroImage.split("/").pop().split(".")[0];
-      await cloudinary.uploader.destroy(`hero-sections/${publicId}`);
+    if (hero.heroImage?.public_id) {
+      await cloudinary.uploader.destroy(hero.heroImage.public_id);
     }
 
     await HeroSection.findByIdAndDelete(req.params.id);
@@ -200,7 +201,6 @@ export const deleteHero = async (req, res) => {
     });
   }
 };
-
 
 // ========================
 // GET ACTIVE HERO (latest)
