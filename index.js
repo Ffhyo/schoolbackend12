@@ -13,6 +13,7 @@ import cors from 'cors';
 import path from 'path';
 import assemblyRoutes from './routes/assemblyRoute.js';
 import { fileURLToPath } from 'url';
+import './config/cloudinary.js';
 
 dotenv.config();
 connectDB();
